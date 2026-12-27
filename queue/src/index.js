@@ -3,6 +3,7 @@ import qrcode from "qrcode-generator";
 import guestHtml from "./guest.html";
 import adminHtml from "./admin.html";
 import posterHtml from "./poster.html";
+import lato from "./lato.bin"; // Lato Regular（SIL Open Font License），只留英數字
 
 const TOKEN = /^[A-Za-z0-9-]{16,64}$/;
 const DEFAULTS = { title: "現場取號", accepting: false, opensAt: null, limit: 500 };
@@ -166,6 +167,8 @@ export default {
     if (url.pathname === "/admin") return text(adminHtml, "text/html");
     if (url.pathname === "/poster") return text(posterHtml, "text/html");
     if (url.pathname === "/sw.js") return text(SW, "text/javascript");
+    if (url.pathname === "/lato.woff2")
+      return new Response(lato, { headers: { "content-type": "font/woff2", "cache-control": "public, max-age=604800" } });
     if (url.pathname === "/qr.svg") {
       const qr = qrcode(0, "M");
       qr.addData(url.origin + "/");

@@ -5,25 +5,33 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>取號海報</title>
 <style>
+@font-face{font-family:Lato;src:url(/lato.woff2) format("woff2");font-display:swap}
+*{box-sizing:border-box}
 @page{size:A4;margin:0}
-*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:24px;padding:32px 20px;background:#ffe14a;color:#16130a;font:600 22px/1.5 -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
-h1{margin:0;font-size:clamp(44px,11vw,88px);line-height:1.1}
+*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:26px;padding:32px 20px;background:#fff;color:#555;font:20px/1.7 Lato,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;letter-spacing:1px}
+h1{margin:0;font-size:clamp(38px,9vw,68px);font-weight:400;line-height:1.2;letter-spacing:.12em;text-indent:.12em;color:#333}
 p{margin:0}
-img{width:min(76vw,440px);background:#fff;border-radius:12px}
-button{min-height:48px;padding:0 24px;border:0;border-radius:10px;background:#16130a;color:#fff;font:inherit;font-size:17px}
+#card{position:relative;width:min(84vw,460px);padding:56px 40px;background:#c1c1c1;color:#222}
+#card span{position:absolute;font-size:17px;line-height:1}
+#card span:nth-of-type(1){top:20px;left:20px}
+#card span:nth-of-type(2){top:20px;right:20px}
+#card span:nth-of-type(3){bottom:20px;right:20px}
+img{display:block;width:100%;background:#fff}
+button{min-height:48px;padding:0 32px;border:1px solid #aaa;border-radius:0;background:#fff;color:#444;font:inherit;font-size:16px}
 @media print{button{display:none}}
 </style>
 </head>
 <body>
 <p id="title"></p>
 <h1>掃碼取號</h1>
-<img src="/qr.svg" alt="取號 QR code">
-<p>一人取一個號碼，不用排隊<br>頁面變綠色就可以進場</p>
+<div id="card"><span>Number</span><span>Scan here</span><span id="date"></span><img src="/qr.svg" alt="取號 QR code"></div>
+<p>一人取一個號碼，不用排隊<br>卡片變綠色就可以進場</p>
 <p id="url"></p>
 <button onclick="print()">列印</button>
 <script>
 document.getElementById("url").textContent = location.host;
+document.getElementById("date").textContent = new Date().toLocaleDateString("en-US", { month: "long" });
 fetch("/api/state").then(r => r.json()).then(s => document.getElementById("title").textContent = s.title).catch(() => {});
 </script>
 </body>

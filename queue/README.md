@@ -40,3 +40,7 @@ npx wrangler secret put ADMIN_KEY   # 輸入自訂的管理密碼，請用長一
 npx wrangler dev --var ADMIN_KEY:test-key
 npm test   # 另一個終端機；會清空本機號碼
 ```
+
+## 字型
+
+`src/lato.bin` 是 Lato Regular 的英數字子集（woff2），Copyright (c) 2010-2014 by tyPoland Lukasz Dziedzic，SIL Open Font License 1.1（<http://scripts.sil.org/OFL>）。
