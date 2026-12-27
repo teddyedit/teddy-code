@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>叫號後台</title>
+<style>
+@font-face{font-family:Lato;src:url(/lato.woff2) format("woff2");font-display:swap}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:#555;font:16px/1.6 Lato,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;letter-spacing:.5px}
+.top{background:#c1c1c1;color:#222;padding:18px 16px}
+.in{max-width:560px;margin:auto}
+h1{margin:0 0 10px;font-size:17px;font-weight:400;letter-spacing:1px}
+h2{font-size:19px;font-weight:400;letter-spacing:1.5px;color:#333;margin:0 0 12px}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:14px}
+.nums b{display:block;font-size:44px;font-weight:400;line-height:1.1;letter-spacing:0;font-variant-numeric:tabular-nums}
+section{padding:24px 16px;border-bottom:1px solid #e0e0e0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.row>*{flex:1 1 0;min-width:88px}
+button{min-height:52px;border:1px solid #aaa;border-radius:0;background:#fff;color:#444;font:inherit;line-height:1.2;padding:0 10px}
+button.main{background:#555;border-color:#555;color:#fff}
+button.big{min-height:76px;font-size:21px;letter-spacing:1px}
+button.bad{border-color:#b3261e;color:#b3261e}
+button:disabled{opacity:.45}
+button:focus-visible,input:focus-visible{outline:2px solid #222;outline-offset:2px}
+input{width:100%;min-height:52px;border:1px solid #aaa;border-radius:2px;padding:0 12px;font:inherit;background:#fff;color:#333}
+label{display:block;font-size:14px}
+p{margin:0 0 12px}
+#toast{position:sticky;top:0;z-index:1;background:#333;color:#fff;padding:12px 16px;text-align:center}
+#toast.err{background:#b3261e}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #e0e0e0}
+.gap{margin-top:10px}
+a{color:inherit;text-underline-offset:4px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="toast" role="status" hidden></div>
+<section id="login"><div class="in">
+  <h2>叫號後台</h2>
+  <form id="loginForm">
+    <label for="key">管理密碼</label>
+    <input id="key" type="password" autocomplete="current-password" required>
+    <button class="main gap" style="width:100%">登入</button>
+  </form>
+</div></section>
+
+<div id="app" hidden>
+  <div class="top"><div class="in">
+    <h1 id="title"></h1>
+    <div class="nums">
+      <div>已叫到<b id="called">0</b></div>
+      <div>已發出<b id="issued">0</b></div>
+      <div>等候中<b id="waiting">0</b></div>
+    </div>
+  </div></div>
+
+  <section><div class="in">
+    <h2>叫號進場</h2>
+    <div class="row">
+      <button class="main big" data-call="10">下 10 位</button>
+      <button class="main big" data-call="20">下 20 位</button>
+    </div>
+    <form id="callForm" class="row gap">
+      <label for="count">自訂人數<input id="count" type="number" inputmode="numeric" min="1" value="5" required></label>
+      <button>叫號</button>
+    </form>
+    <div class="row gap">
+      <button id="copy">複製公告貼到 LINE</button>
+      <button id="undo">收回上一批</button>
+    </div>
+  </div></section>
+
+  <section><div class="in">
+    <h2>代客取號</h2>
+    <p>給手機沒電、沒網路的客人。請把號碼寫在紙上交給對方。</p>
+    <button id="staffTake" style="width:100%">發下一個號碼</button>
+    <p id="staffNum" class="gap" style="font-size:28px;color:#333" hidden></p>
+  </div></section>
+
+  <section><div class="in">
+    <h2>開放取號</h2>
+    <p id="status"></p>
+    <div class="row">
+      <button id="open" class="main">現在開放</button>
+      <button id="close">暫停取號</button>
+    </div>
+    <form id="timeForm" class="row gap">
+      <label for="opensAt" style="flex-basis:200px">或排定開放時間<input id="opensAt" type="datetime-local" required></label>
+      <button>排定</button>
+    </form>
+  </div></section>
+
+  <section><div class="in">
+    <h2>叫號紀錄</h2>
+    <ul id="calls"></ul>
+  </div></section>
+
+  <section><div class="in">
+    <h2>設定</h2>
+    <p><a href="/poster" target="_blank">打開 QR code 海報（可列印）</a></p>
+    <form id="setForm">
+      <label for="setTitle">活動名稱（客人看得到）</label><input id="setTitle" maxlength="40" required>
+      <label for="limit" class="gap">最多發幾個號碼</label><input id="limit" type="number" inputmode="numeric" min="1" max="9999" required>
+      <button class="gap" style="width:100%">儲存設定</button>
+    </form>
+    <form id="resetForm" class="gap" style="margin-top:28px">
+      <label for="confirm">清空所有號碼，從 1 重新開始。輸入「清空」確認：</label>
+      <input id="confirm" autocomplete="off">
+      <button class="bad gap" style="width:100%">清空號碼</button>
+    </form>
+  </div></section>
+</div>
+<script>
+{
+const $ = id => document.getElementById(id);
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
+};
+const ERR = {
+  changed: "叫號進度剛剛已更新，請看最新數字再按一次。", nobody: "目前沒有人在等候。", full: "已達發號上限，請先到設定調高。",
+  wrong_key: "密碼不對。", locked: "密碼錯太多次，請 10 分鐘後再試。", no_key: "尚未設定管理密碼，請先在 Cloudflare 加上 ADMIN_KEY。",
+  net: "網路不穩，沒有收到回應。請看數字確認後再按。",
+};
+let key = store.get("adminKey") || "", state = null, busy = false, toastTimer, filled = false, staffToken = null;
+const newToken = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+const fmt = t => new Date(t).toLocaleString("zh-TW", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+const range = c => c.start === c.upto ? `${c.upto}` : `${c.start}–${c.upto}`;
+
+function toast(msg, err) {
+  $("toast").textContent = msg; $("toast").className = err ? "err" : ""; $("toast").hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").hidden = true, 5000);
+}
+
+function render() {
+  const s = state;
+  $("login").hidden = true; $("app").hidden = false;
+  $("title").textContent = s.title;
+  $("called").textContent = s.called; $("issued").textContent = s.issued; $("waiting").textContent = s.issued - s.called;
+  $("status").textContent = { open: "開放中，客人可以取號。", closed: "未開放，客人看不到取號按鈕。", full: `已發滿 ${s.limit} 個號碼。`, scheduled: `排定 ${fmt(s.opensAt || 0)} 自動開放。` }[s.status];
+  $("undo").disabled = $("copy").disabled = !s.last;
+  if (s.calls) {
+    $("calls").replaceChildren(...s.calls.map(c => {
+      const li = document.createElement("li"), a = document.createElement("span"), b = document.createElement("span");
+      a.textContent = `${range(c)} 號`; b.textContent = fmt(c.at); li.append(a, b); return li;
+    }));
+    if (!s.calls.length) $("calls").textContent = "還沒叫號。";
+  }
+  if (!filled) {
+    filled = true;
+    $("setTitle").value = s.title; $("limit").value = s.limit;
+    const d = new Date(); d.setHours(11, 30, 0, 0);
+    if (d < new Date()) d.setDate(d.getDate() + 1);
+    const t = s.opensAt ? new Date(s.opensAt) : d;
+    $("opensAt").value = new Date(t - t.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  }
+}
+
+// quiet = 背景更新；使用者操作期間略過
+async function api(action, body = {}, quiet) {
+  if (busy) return null;
+  if (!quiet) busy = true;
+  try {
+    const r = await fetch("/api/admin/" + action, { method: "POST", signal: AbortSignal.timeout?.(12000), headers: { "x-admin-key": encodeURIComponent(key), "content-type": "application/json" }, body: JSON.stringify(body) });
+    const s = await r.json();
+    if (quiet && busy) return null;
+    if (r.status === 401) {
+      if (s.error !== "locked") store.set("adminKey", null);
+      $("login").hidden = false; $("app").hidden = true;
+      toast(ERR[s.error], true); return null;
+    }
+    if (!r.ok) throw new Error(r.status);
+    if (s.title) { state = s; render(); }
+    if (s.error) { toast(ERR[s.error] || "操作失敗。", true); return null; }
+    return s;
+  } catch {
+    if (!quiet) toast(ERR.net, true);
+    return null;
+  } finally { if (!quiet) busy = false; }
+}
+const refresh = () => { if (!$("app").hidden && !document.hidden) api("state", {}, true); };
+
+$("loginForm").addEventListener("submit", async e => {
+  e.preventDefault(); key = $("key").value;
+  if (await api("state")) { store.set("adminKey", key); $("key").value = ""; }
+});
+async function call(count) {
+  const s = await api("call", { count, expect: state.called });
+  if (s) toast(`已叫 ${range(s.last)} 號`);
+}
+document.querySelectorAll("[data-call]").forEach(b => b.addEventListener("click", () => call(+b.dataset.call)));
+$("callForm").addEventListener("submit", e => { e.preventDefault(); call(+$("count").value); });
+$("undo").addEventListener("click", async () => {
+  const old = state.last;
+  if (await api("undo", { expect: state.called })) toast(`已收回 ${range(old)} 號`);
+});
+$("copy").addEventListener("click", async () => {
+  const msg = `【${state.title}】${range(state.last)} 號可以進場了！\n（1–${state.called} 號都可以進場）\n查詢自己的號碼：${location.origin}/`;
+  try { await navigator.clipboard.writeText(msg); toast("公告已複製，貼到 LINE 社群就好"); }
+  catch { toast(msg); }
+});
+$("staffTake").addEventListener("click", async () => {
+  staffToken ||= newToken();
+  const s = await api("take", { token: staffToken });
+  if (!s) return;
+  staffToken = null;
+  $("staffNum").textContent = `號碼：${s.number}`; $("staffNum").hidden = false;
+});
+$("open").addEventListener("click", () => api("settings", { accepting: true, opensAt: null }));
+$("close").addEventListener("click", () => api("settings", { accepting: false }));
+$("timeForm").addEventListener("submit", e => { e.preventDefault(); api("settings", { accepting: true, opensAt: new Date($("opensAt").value).getTime() }); });
+$("setForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (await api("settings", { title: $("setTitle").value, limit: +$("limit").value })) toast("設定已儲存");
+});
+$("resetForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if ($("confirm").value.trim() !== "清空") return toast("請先輸入「清空」。", true);
+  if (await api("reset")) { $("confirm").value = ""; $("staffNum").hidden = true; toast("已清空，取號目前是關閉的"); }
+});
+document.addEventListener("visibilitychange", refresh);
+setInterval(refresh, 5000);
+if (key) api("state");
+}
+</script>
+</body>
+</html>
