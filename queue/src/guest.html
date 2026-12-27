@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>現場取號</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:#ffe14a;color:#16130a;font:17px/1.5 -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+body.go{background:#0b7a3e;color:#fff}
+header{padding:20px 20px 0;font-weight:600}
+main{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:20px}
+h1{margin:0;font-size:32px;line-height:1.2}
+#num{font-size:min(46vw,240px);font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
+p{margin:10px 0 0;max-width:22em}
+button{margin-top:28px;width:min(100%,340px);min-height:72px;border:0;border-radius:14px;background:#16130a;color:#fff;font:inherit;font-size:24px;font-weight:700}
+button:disabled{opacity:.55}
+button:focus-visible{outline:4px solid #fff}
+footer{background:#16130a;color:#fff;padding:18px 20px calc(18px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:end;gap:16px}
+footer b{display:block;font-size:30px;line-height:1.2;font-variant-numeric:tabular-nums}
+#net{font-size:14px;text-align:right}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header id="title">現場取號</header>
+<main aria-live="polite">
+  <h1 id="head">連線中…</h1>
+  <div id="num" hidden></div>
+  <p id="msg"></p>
+  <button id="take" hidden>取號</button>
+</main>
+<footer><div>目前可進場<b id="called">–</b></div><div id="net"></div></footer>
+<script>
+{
+const $ = id => document.getElementById(id);
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+};
+const newToken = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+const token = store.get("token") || newToken();
+store.set("token", token);
+
+let state = null, wasCalled = false, taking = false, timer, clock = 0, seq = 0;
+try { state = JSON.parse(store.get("state")); } catch {}
+
+const hm = t => new Date(t).toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false });
+const day = t => new Date(t).toDateString() === new Date().toDateString() ? "" : new Date(t).toLocaleDateString("zh-TW", { month: "numeric", day: "numeric" }) + " ";
+
+function render() {
+  if (!state) return;
+  const s = state, n = s.number, go = !!n && n <= s.called;
+  $("title").textContent = document.title = s.title;
+  $("called").textContent = s.called ? `1–${s.called} 號` : "尚未開始";
+  document.body.classList.toggle("go", go);
+  $("num").hidden = !n;
+  $("num").textContent = n || "";
+  $("take").hidden = !!n || s.status !== "open";
+  $("take").disabled = taking;
+  $("take").textContent = taking ? "取號中…" : "取號";
+  if (go) {
+    $("head").textContent = "輪到你了，請進場";
+    $("msg").textContent = "請把這個畫面給工作人員看。";
+    if (!wasCalled) navigator.vibrate?.([300, 150, 300]);
+  } else if (n) {
+    $("head").textContent = "你的號碼";
+    const ahead = n - s.called - 1;
+    $("msg").textContent = (ahead ? `前面還有 ${ahead} 位。` : "下一位就是你。") + "手機不會跳通知，請不時回來看這一頁。";
+  } else {
+    $("head").textContent = { open: "一人取一個號碼", scheduled: `${day(s.opensAt)}${hm(s.opensAt || 0)} 開始取號`, closed: "目前沒有開放取號", full: "號碼已經發完了" }[s.status];
+    $("msg").textContent = { open: "取號後不用排隊，輪到你時這一頁會變綠色。", scheduled: "時間到了，這一頁會出現取號按鈕。", closed: "開放後，這一頁會出現取號按鈕。", full: "請詢問現場工作人員。" }[s.status];
+  }
+  wasCalled = go;
+}
+
+function net(ok) {
+  $("net").textContent = ok ? `${hm(Date.now())} 更新` : state ? `連線中斷，自動重試中（${clock ? hm(clock) + " 的資料" : "先前的資料"}）` : "連線中斷，自動重試中";
+}
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { ...opts, signal: AbortSignal.timeout?.(12000), headers: { "x-ticket": token, "content-type": "application/json" } });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+
+// 只採用最後送出的請求，避免慢回應蓋掉新狀態
+async function load(send) {
+  const id = ++seq;
+  try {
+    const s = await send();
+    if (id !== seq) return true;
+    state = s; clock = Date.now();
+    store.set("state", JSON.stringify(s));
+    net(true); render();
+    return true;
+  } catch {
+    if (id === seq) net(false);
+    return false;
+  }
+}
+
+function schedule(ok) {
+  clearTimeout(timer);
+  if (document.hidden) return;
+  let wait = ok ? 15000 + Math.random() * 5000 : 5000;
+  if (state?.status === "scheduled" && !state.number) wait = Math.min(wait, Math.max(1000, state.opensAt - state.now + Math.random() * 2000));
+  timer = setTimeout(poll, wait);
+}
+async function poll() {
+  if (taking) return;
+  schedule(await load(() => api("/api/state")));
+}
+
+$("take").addEventListener("click", async () => {
+  if (taking) return;
+  taking = true; clearTimeout(timer); render();
+  let ok = false;
+  for (let i = 0; i < 5 && !ok; i++) {
+    if (i) await new Promise(r => setTimeout(r, 1500 * i));
+    ok = await load(() => api("/api/take", { method: "POST", body: JSON.stringify({ token }) }));
+  }
+  taking = false; render();
+  if (!ok) $("msg").textContent = "網路不穩，還沒取到號碼。請再按一次，不會重複取號。";
+  schedule(ok);
+});
+
+document.addEventListener("visibilitychange", () => document.hidden ? clearTimeout(timer) : poll());
+addEventListener("online", poll);
+navigator.serviceWorker?.register("/sw.js").catch(() => {});
+wasCalled = !!state?.number && state.number <= state.called;
+render(); poll();
+}
+</script>
+</body>
+</html>
